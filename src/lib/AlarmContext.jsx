@@ -57,13 +57,13 @@ export const AlarmProvider = ({ children }) => {
                const alarmMap = new Map();
                localAlarms.forEach(a => alarmMap.set(a.id, a));
 
-               let needsPush = false;
+               const changedAlarms = [];
                remoteAlarms.forEach(remoteAlarm => {
                    const localAlarm = alarmMap.get(remoteAlarm.id);
                    if (!localAlarm || new Date(remoteAlarm.updated_at) > new Date(localAlarm.updated_at || 0)) {
                        alarmMap.set(remoteAlarm.id, remoteAlarm);
                    } else if (new Date(localAlarm.updated_at || 0) > new Date(remoteAlarm.updated_at)) {
-                       needsPush = true;
+                       changedAlarms.push(localAlarm);
                    }
                });
 
@@ -71,9 +71,10 @@ export const AlarmProvider = ({ children }) => {
                setAlarms(mergedAlarms);
                localStorage.setItem('app_alarms', JSON.stringify(mergedAlarms));
 
-               if (needsPush || (localAlarms.length > 0 && remoteAlarms.length === 0)) {
+               const alarmsToPush = remoteAlarms.length === 0 ? localAlarms : changedAlarms;
+               if (alarmsToPush.length > 0) {
                    console.log('Pushing local alarms to cloud...');
-                   await supabaseAlarms.from('alarms').upsert(mergedAlarms.map(a => ({
+                   await supabaseAlarms.from('alarms').upsert(alarmsToPush.map(a => ({
                        ...a,
                        updated_at: a.updated_at || new Date().toISOString()
                    })));
